@@ -1,0 +1,1324 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Recipe NFT Marketplace - Culinary Collectibles</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.jsdelivr.net/npm/web3@latest/dist/web3.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/ipfs-http-client/dist/index.min.js"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+        }
+        .glass-card {
+            background: rgba(255, 255, 255, 0.98);
+            backdrop-filter: blur(10px);
+            border-radius: 20px;
+            box-shadow: 0 8px 32px rgba(0, 0, 0, 0.1);
+            border: 1px solid rgba(255, 255, 255, 0.3);
+        }
+        .nft-card {
+            transition: transform 0.3s, box-shadow 0.3s;
+            cursor: pointer;
+        }
+        .nft-card:hover {
+            transform: translateY(-5px);
+            box-shadow: 0 15px 40px rgba(0, 0, 0, 0.2);
+        }
+        .btn-primary {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            transition: all 0.3s;
+        }
+        .btn-primary:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 10px 20px rgba(102, 126, 234, 0.4);
+        }
+        .tab-btn {
+            transition: all 0.3s;
+        }
+        .tab-btn.active {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+        }
+        .contributor-badge {
+            display: inline-block;
+            padding: 4px 12px;
+            background: #667eea;
+            color: white;
+            border-radius: 12px;
+            font-size: 12px;
+            margin: 2px;
+        }
+        .hero-pattern {
+            background-image: url("data:image/svg+xml,%3Csvg width='60' height='60' viewBox='0 0 60 60' xmlns='http://www.w3.org/2000/svg'%3E%3Cg fill='none' fill-rule='evenodd'%3E%3Cg fill='%23ffffff' fill-opacity='0.05'%3E%3Cpath d='M36 34v-4h-2v4h-4v2h4v4h2v-4h4v-2h-4zm0-30V0h-2v4h-4v2h4v4h2V6h4V4h-4zM6 34v-4H4v4H0v2h4v4h2v-4h4v-2H6zM6 4V0H4v4H0v2h4v4h2V6h4V4H6z'/%3E%3C/g%3E%3C/g%3E%3C/svg%3E");
+        }
+        .nft-image {
+            object-fit: cover;
+            transition: transform 0.3s;
+        }
+        .nft-card:hover .nft-image {
+            transform: scale(1.05);
+        }
+        .tab-content {
+            animation: fadeIn 0.3s ease-in;
+        }
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(10px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+        input, textarea {
+            transition: all 0.3s;
+        }
+        input:focus, textarea:focus {
+            transform: translateY(-2px);
+            box-shadow: 0 4px 12px rgba(102, 126, 234, 0.2);
+        }
+        /* MetaMask Modal Styles */
+        #metamaskModal {
+            z-index: 9999 !important;
+            animation: modalFadeIn 0.3s ease-out;
+        }
+        @keyframes modalFadeIn {
+            from { opacity: 0; }
+            to { opacity: 1; }
+        }
+        #metamaskModal > div {
+            animation: modalSlideIn 0.3s ease-out;
+        }
+        @keyframes modalSlideIn {
+            from { transform: scale(0.9) translateY(-20px); opacity: 0; }
+            to { transform: scale(1) translateY(0); opacity: 1; }
+        }
+    </style>
+</head>
+<body class="p-4 sm:p-8 hero-pattern">
+    <div id="app" class="max-w-7xl mx-auto">
+        <!-- Hero Banner -->
+        <div class="glass-card mb-6 overflow-hidden">
+            <div class="relative h-32 bg-gradient-to-r from-purple-600 via-indigo-600 to-blue-600 flex items-center justify-center">
+                <div class="absolute inset-0 opacity-20" style="background-image: url('https://images.unsplash.com/photo-1504674900247-0877df9cc836?w=1200&h=200&fit=crop'); background-size: cover; background-position: center;"></div>
+                <div class="relative z-10 text-center text-white">
+                    <h1 class="text-3xl font-bold mb-2">🍽️ Transform Your Recipes into Digital Assets</h1>
+                    <p class="text-sm opacity-90">Own, Trade & Monetize Your Culinary Creations on the Blockchain</p>
+                </div>
+            </div>
+        </div>
+        
+        <!-- Header -->
+        <header class="glass-card p-6 mb-8">
+            <div class="flex flex-col md:flex-row justify-between items-center">
+                <div class="flex items-center gap-4">
+                    <img src="https://cdn-icons-png.flaticon.com/512/3655/3655682.png" alt="Chef Hat" class="w-16 h-16">
+                    <div>
+                        <h1 class="text-4xl font-bold bg-gradient-to-r from-purple-600 to-indigo-600 bg-clip-text text-transparent">
+                            Culinary Collectibles
+                        </h1>
+                        <p class="text-gray-600 mt-2">Mint, Trade & Collaborate on Recipe NFTs</p>
+                    </div>
+                </div>
+                <div class="mt-4 md:mt-0">
+                    <button id="connectBtn" onclick="connectWallet()" class="btn-primary text-white px-6 py-3 rounded-full font-semibold shadow-lg">
+                        🦊 Connect MetaMask
+                    </button>
+                    <div id="walletInfo" class="hidden mt-2 text-sm">
+                        <span class="text-gray-600">Connected: </span>
+                        <span id="walletAddress" class="font-mono font-semibold"></span>
+                    </div>
+                </div>
+            </div>
+        </header>
+
+        <!-- Navigation Tabs -->
+        <div class="glass-card p-2 mb-8">
+            <div class="flex flex-wrap gap-2">
+                <button onclick="switchTab('mint')" class="tab-btn active px-6 py-3 rounded-lg font-semibold" id="mintTab">
+                    ✨ Mint Recipe
+                </button>
+                <button onclick="switchTab('marketplace')" class="tab-btn px-6 py-3 rounded-lg font-semibold" id="marketplaceTab">
+                    🛒 Marketplace
+                </button>
+                <button onclick="switchTab('myNFTs')" class="tab-btn px-6 py-3 rounded-lg font-semibold" id="myNFTsTab">
+                    🖼️ My NFTs
+                </button>
+                <button onclick="switchTab('collaborate')" class="tab-btn px-6 py-3 rounded-lg font-semibold" id="collaborateTab">
+                    👥 Collaborate
+                </button>
+            </div>
+        </div>
+
+        <!-- Tab Content -->
+        <div id="content">
+            <!-- MINT TAB -->
+            <div id="mintContent" class="tab-content">
+                <div class="grid grid-cols-1 lg:grid-cols-2 gap-8">
+                    <div class="glass-card p-6">
+                        <div class="flex items-center gap-3 mb-6">
+                            <img src="https://cdn-icons-png.flaticon.com/512/3655/3655682.png" alt="Recipe" class="w-10 h-10">
+                            <h2 class="text-2xl font-bold text-gray-800">Create Recipe NFT</h2>
+                        </div>
+                        <div class="space-y-4">
+                            <div>
+                                <label class="block text-sm font-semibold text-gray-800 mb-2">📝 Recipe Name</label>
+                                <input type="text" id="recipeName" placeholder="e.g., Grandma's Secret Pasta" 
+                                    class="w-full px-4 py-3 border-2 border-gray-300 rounded-lg focus:border-purple-500 focus:outline-none bg-white">
+                            </div>
+                            <div>
+                                <label class="block text-sm font-semibold text-gray-800 mb-2">🥘 Ingredients (one per line)</label>
+                                <textarea id="ingredients" rows="5" placeholder="2 cups flour&#10;3 eggs&#10;1 tsp salt" 
+                                    class="w-full px-4 py-3 border-2 border-gray-300 rounded-lg focus:border-purple-500 focus:outline-none bg-white resize-none"></textarea>
+                            </div>
+                            <div>
+                                <label class="block text-sm font-semibold text-gray-800 mb-2">👨‍🍳 Instructions (one step per line)</label>
+                                <textarea id="instructions" rows="6" placeholder="Preheat oven to 350°F&#10;Mix dry ingredients&#10;Add wet ingredients" 
+                                    class="w-full px-4 py-3 border-2 border-gray-300 rounded-lg focus:border-purple-500 focus:outline-none bg-white resize-none"></textarea>
+                            </div>
+                            <div>
+                                <label class="block text-sm font-semibold text-gray-800 mb-2">📷 Recipe Image (Optional)</label>
+                                <input type="file" id="recipeImage" accept="image/*" 
+                                    class="w-full px-4 py-3 border-2 border-dashed border-gray-300 rounded-lg focus:border-purple-500 focus:outline-none bg-white hover:border-purple-400 cursor-pointer">
+                            </div>
+                            <button onclick="mintRecipeNFT()" id="mintBtn" 
+                                class="btn-primary w-full text-white px-6 py-4 rounded-lg font-bold text-lg shadow-lg disabled:opacity-50 disabled:cursor-not-allowed" disabled>
+                                🚀 Mint as NFT
+                            </button>
+                            <div id="mintStatus" class="text-sm text-center font-medium"></div>
+                            <div class="mt-4 p-3 bg-blue-50 border-l-4 border-blue-500 rounded">
+                                <p class="text-xs text-blue-800">
+                                    💡 <strong>Tip:</strong> Connect your MetaMask wallet to enable minting. Your recipe will be stored permanently on IPFS!
+                                </p>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="glass-card p-6">
+                        <div class="flex items-center gap-3 mb-6">
+                            <img src="https://cdn-icons-png.flaticon.com/512/2833/2833644.png" alt="How it works" class="w-10 h-10">
+                            <h2 class="text-2xl font-bold text-gray-800">How It Works</h2>
+                        </div>
+                        <div class="space-y-4">
+                            <div class="bg-purple-50 p-4 rounded-lg flex items-start gap-3">
+                                <img src="https://cdn-icons-png.flaticon.com/512/9195/9195779.png" alt="IPFS" class="w-12 h-12">
+                                <div>
+                                    <h3 class="font-bold text-purple-700 mb-2">1️⃣ Upload to IPFS</h3>
+                                    <p class="text-sm text-gray-700">Your recipe data is stored on IPFS (InterPlanetary File System) for decentralized, permanent storage.</p>
+                                </div>
+                            </div>
+                            <div class="bg-indigo-50 p-4 rounded-lg flex items-start gap-3">
+                                <img src="https://cdn-icons-png.flaticon.com/512/2329/2329876.png" alt="NFT" class="w-12 h-12">
+                                <div>
+                                    <h3 class="font-bold text-indigo-700 mb-2">2️⃣ Mint NFT</h3>
+                                    <p class="text-sm text-gray-700">A unique NFT is created on the blockchain linking to your IPFS-stored recipe data.</p>
+                                </div>
+                            </div>
+                            <div class="bg-blue-50 p-4 rounded-lg flex items-start gap-3">
+                                <img src="https://cdn-icons-png.flaticon.com/512/3176/3176366.png" alt="Trading" class="w-12 h-12">
+                                <div>
+                                    <h3 class="font-bold text-blue-700 mb-2">3️⃣ Ownership & Trading</h3>
+                                    <p class="text-sm text-gray-700">You own the NFT and can list it on the marketplace for others to purchase.</p>
+                                </div>
+                            </div>
+                            <div class="bg-green-50 p-4 rounded-lg flex items-start gap-3">
+                                <img src="https://cdn-icons-png.flaticon.com/512/681/681494.png" alt="Collaboration" class="w-12 h-12">
+                                <div>
+                                    <h3 class="font-bold text-green-700 mb-2">4️⃣ Collaboration & Royalties</h3>
+                                    <p class="text-sm text-gray-700">Collaborate with others and earn royalties from future sales.</p>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- MARKETPLACE TAB -->
+            <div id="marketplaceContent" class="tab-content hidden">
+                <div class="glass-card p-6">
+                    <div class="flex items-center gap-3 mb-6">
+                        <img src="https://cdn-icons-png.flaticon.com/512/3081/3081559.png" alt="Marketplace" class="w-12 h-12">
+                        <h2 class="text-2xl font-bold text-gray-800">Recipe NFT Marketplace</h2>
+                    </div>
+                    <div id="marketplaceGrid" class="grid md:grid-cols-2 lg:grid-cols-3 gap-6">
+                        <!-- NFTs will be loaded here -->
+                    </div>
+                </div>
+            </div>
+
+            <!-- MY NFTs TAB -->
+            <div id="myNFTsContent" class="tab-content hidden">
+                <div class="glass-card p-6">
+                    <div class="flex items-center gap-3 mb-6">
+                        <img src="https://cdn-icons-png.flaticon.com/512/2917/2917995.png" alt="My NFTs" class="w-12 h-12">
+                        <h2 class="text-2xl font-bold text-gray-800">My Recipe NFTs</h2>
+                    </div>
+                    <div id="myNFTsGrid" class="grid md:grid-cols-2 lg:grid-cols-3 gap-6">
+                        <!-- User's NFTs will be loaded here -->
+                    </div>
+                </div>
+            </div>
+
+            <!-- COLLABORATE TAB -->
+            <div id="collaborateContent" class="tab-content hidden">
+                <div class="glass-card p-6">
+                    <div class="flex items-center gap-3 mb-6">
+                        <img src="https://cdn-icons-png.flaticon.com/512/1256/1256650.png" alt="Collaborate" class="w-12 h-12">
+                        <h2 class="text-2xl font-bold text-gray-800">Collaborate on Recipes</h2>
+                    </div>
+                    <div class="grid md:grid-cols-2 gap-8">
+                        <div>
+                            <h3 class="text-xl font-semibold text-gray-800 mb-4">Add Collaborator</h3>
+                            <div class="space-y-4">
+                                <div>
+                                    <label class="block text-sm font-semibold text-gray-700 mb-2">NFT Token ID</label>
+                                    <input type="number" id="collabTokenId" placeholder="e.g., 1" 
+                                        class="w-full px-4 py-3 border-2 border-gray-200 rounded-lg focus:border-purple-500 focus:outline-none">
+                                </div>
+                                <div>
+                                    <label class="block text-sm font-semibold text-gray-700 mb-2">Collaborator Address</label>
+                                    <input type="text" id="collabAddress" placeholder="0x..." 
+                                        class="w-full px-4 py-3 border-2 border-gray-200 rounded-lg focus:border-purple-500 focus:outline-none">
+                                </div>
+                                <div>
+                                    <label class="block text-sm font-semibold text-gray-700 mb-2">Royalty Share (%)</label>
+                                    <input type="number" id="collabRoyalty" placeholder="e.g., 10" min="1" max="100" 
+                                        class="w-full px-4 py-3 border-2 border-gray-200 rounded-lg focus:border-purple-500 focus:outline-none">
+                                </div>
+                                <button onclick="addCollaborator()" 
+                                    class="btn-primary w-full text-white px-6 py-3 rounded-lg font-bold shadow-lg">
+                                    Add Collaborator
+                                </button>
+                            </div>
+                        </div>
+                        <div>
+                            <h3 class="text-xl font-semibold text-gray-800 mb-4">Collaboration Info</h3>
+                            <div class="bg-gradient-to-br from-purple-50 to-indigo-50 p-6 rounded-lg">
+                                <p class="text-sm text-gray-700 mb-4">
+                                    Collaboration allows multiple creators to work on the same recipe. When you add a collaborator:
+                                </p>
+                                <ul class="list-disc list-inside space-y-2 text-sm text-gray-700">
+                                    <li>They can update the recipe (with approval)</li>
+                                    <li>They earn a share of royalties from sales</li>
+                                    <li>All contributors are tracked on-chain</li>
+                                    <li>Attribution is permanent and transparent</li>
+                                </ul>
+                                <div class="mt-4 p-4 bg-white rounded-lg">
+                                    <h4 class="font-bold text-gray-800 mb-2">Example Contributors:</h4>
+                                    <div id="collaboratorsList">
+                                        <span class="contributor-badge">Chef Alice (50%)</span>
+                                        <span class="contributor-badge">Baker Bob (30%)</span>
+                                        <span class="contributor-badge">Cook Charlie (20%)</span>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+        
+        <!-- Footer Stats -->
+        <footer class="glass-card p-6 mt-8">
+            <div class="grid grid-cols-2 md:grid-cols-4 gap-6 text-center">
+                <div>
+                    <div class="text-3xl font-bold text-purple-600" id="totalRecipes">0</div>
+                    <div class="text-sm text-gray-600 mt-1">Total Recipes</div>
+                </div>
+                <div>
+                    <div class="text-3xl font-bold text-indigo-600" id="totalCreators">0</div>
+                    <div class="text-sm text-gray-600 mt-1">Creators</div>
+                </div>
+                <div>
+                    <div class="text-3xl font-bold text-blue-600" id="totalVolume">0 ETH</div>
+                    <div class="text-sm text-gray-600 mt-1">Trading Volume</div>
+                </div>
+                <div>
+                    <div class="text-3xl font-bold text-green-600" id="activeListings">0</div>
+                    <div class="text-sm text-gray-600 mt-1">Active Listings</div>
+                </div>
+            </div>
+            <div class="mt-6 pt-6 border-t border-gray-200 text-center text-sm text-gray-600">
+                <p>Built with ❤️ for the culinary community | Powered by Ethereum & IPFS</p>
+                <div class="mt-2 flex justify-center gap-4">
+                    <a href="https://github.com" target="_blank" class="hover:text-purple-600">GitHub</a>
+                    <a href="https://discord.com" target="_blank" class="hover:text-purple-600">Discord</a>
+                    <a href="https://twitter.com" target="_blank" class="hover:text-purple-600">Twitter</a>
+                </div>
+            </div>
+        </footer>
+    </div>
+
+    <script>
+        // Global State
+        let web3;
+        let userAccount;
+        let contract;
+        let ipfsClient;
+        let networkId;
+        
+        // Contract Configuration - DEPLOYED TO HARDHAT LOCAL
+        const CONTRACT_ADDRESS = "0x5FbDB2315678afecb367f032d93F642f64180aa3";
+        const SUPPORTED_NETWORKS = {
+            1: 'Ethereum Mainnet',
+            5: 'Goerli Testnet',
+            11155111: 'Sepolia Testnet',
+            137: 'Polygon Mainnet',
+            80001: 'Mumbai Testnet',
+            1337: 'Localhost',
+            31337: 'Hardhat'
+        };
+        const CONTRACT_ABI = [
+            {
+                "inputs": [],
+                "stateMutability": "nonpayable",
+                "type": "constructor"
+            },
+            {
+                "inputs": [{"internalType": "address", "name": "to", "type": "address"}, {"internalType": "string", "name": "uri", "type": "string"}],
+                "name": "mintRecipe",
+                "outputs": [{"internalType": "uint256", "name": "", "type": "uint256"}],
+                "stateMutability": "nonpayable",
+                "type": "function"
+            },
+            {
+                "inputs": [{"internalType": "uint256", "name": "tokenId", "type": "uint256"}, {"internalType": "uint256", "name": "price", "type": "uint256"}],
+                "name": "listForSale",
+                "outputs": [],
+                "stateMutability": "nonpayable",
+                "type": "function"
+            },
+            {
+                "inputs": [{"internalType": "uint256", "name": "tokenId", "type": "uint256"}],
+                "name": "buyRecipe",
+                "outputs": [],
+                "stateMutability": "payable",
+                "type": "function"
+            },
+            {
+                "inputs": [{"internalType": "uint256", "name": "tokenId", "type": "uint256"}, {"internalType": "address", "name": "collaborator", "type": "address"}, {"internalType": "uint256", "name": "royaltyShare", "type": "uint256"}],
+                "name": "addCollaborator",
+                "outputs": [],
+                "stateMutability": "nonpayable",
+                "type": "function"
+            },
+            {
+                "inputs": [{"internalType": "uint256", "name": "tokenId", "type": "uint256"}],
+                "name": "cancelListing",
+                "outputs": [],
+                "stateMutability": "nonpayable",
+                "type": "function"
+            },
+            {
+                "inputs": [{"internalType": "uint256", "name": "tokenId", "type": "uint256"}],
+                "name": "getCollaborators",
+                "outputs": [{"components": [{"internalType": "address", "name": "collaboratorAddress", "type": "address"}, {"internalType": "uint256", "name": "royaltyShare", "type": "uint256"}], "internalType": "struct RecipeNFT.Collaborator[]", "name": "", "type": "tuple[]"}],
+                "stateMutability": "view",
+                "type": "function"
+            },
+            {
+                "inputs": [{"internalType": "uint256", "name": "tokenId", "type": "uint256"}],
+                "name": "getListing",
+                "outputs": [{"components": [{"internalType": "uint256", "name": "price", "type": "uint256"}, {"internalType": "address", "name": "seller", "type": "address"}, {"internalType": "bool", "name": "isActive", "type": "bool"}], "internalType": "struct RecipeNFT.Listing", "name": "", "type": "tuple"}],
+                "stateMutability": "view",
+                "type": "function"
+            },
+            {
+                "inputs": [],
+                "name": "getTotalRecipes",
+                "outputs": [{"internalType": "uint256", "name": "", "type": "uint256"}],
+                "stateMutability": "view",
+                "type": "function"
+            },
+            {
+                "inputs": [{"internalType": "uint256", "name": "tokenId", "type": "uint256"}],
+                "name": "ownerOf",
+                "outputs": [{"internalType": "address", "name": "", "type": "address"}],
+                "stateMutability": "view",
+                "type": "function"
+            },
+            {
+                "inputs": [{"internalType": "uint256", "name": "tokenId", "type": "uint256"}],
+                "name": "tokenURI",
+                "outputs": [{"internalType": "string", "name": "", "type": "string"}],
+                "stateMutability": "view",
+                "type": "function"
+            },
+            {
+                "anonymous": false,
+                "inputs": [{"indexed": true, "internalType": "uint256", "name": "tokenId", "type": "uint256"}, {"indexed": true, "internalType": "address", "name": "creator", "type": "address"}, {"indexed": false, "internalType": "string", "name": "uri", "type": "string"}],
+                "name": "RecipeMinted",
+                "type": "event"
+            },
+            {
+                "anonymous": false,
+                "inputs": [{"indexed": true, "internalType": "address", "name": "from", "type": "address"}, {"indexed": true, "internalType": "address", "name": "to", "type": "address"}, {"indexed": true, "internalType": "uint256", "name": "tokenId", "type": "uint256"}],
+                "name": "Transfer",
+                "type": "event"
+            }
+        ];
+        
+        // Mock data for demonstration
+        let mockNFTs = [];
+
+        // Check if wallet is connected
+        function requireWallet(actionName) {
+            if (!userAccount) {
+                showNotification(`⚠️ Please connect MetaMask to ${actionName}!`, 'warning');
+                return false;
+            }
+            return true;
+        }
+
+        // Show MetaMask confirmation modal
+        function showMetaMaskModal(action, details, onConfirm) {
+            console.log('showMetaMaskModal called with action:', action);
+            
+            // Remove any existing modal first
+            const existingModal = document.getElementById('metamaskModal');
+            if (existingModal) {
+                console.log('Removing existing modal');
+                existingModal.remove();
+            }
+            
+            const modal = document.createElement('div');
+            modal.id = 'metamaskModal';
+            modal.style.cssText = 'position: fixed; top: 0; left: 0; right: 0; bottom: 0; background: rgba(0,0,0,0.8); display: flex; align-items: center; justify-content: center; z-index: 999999;';
+            modal.innerHTML = `
+                <div style="background: white; border-radius: 16px; padding: 24px; max-width: 400px; margin: 16px; box-shadow: 0 25px 50px rgba(0,0,0,0.3);">
+                    <div style="text-align: center; margin-bottom: 16px;">
+                        <div style="width: 80px; height: 80px; margin: 0 auto 12px; background: #FFF3E0; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 40px;">
+                            🦊
+                        </div>
+                        <h3 style="font-size: 20px; font-weight: bold; color: #1a1a1a; margin: 0;">Confirm Transaction</h3>
+                        <p style="font-size: 14px; color: #666; margin-top: 4px;">Review and confirm in MetaMask</p>
+                    </div>
+                    <div style="background: #f5f5f5; border-radius: 8px; padding: 16px; margin-bottom: 16px; border: 1px solid #e0e0e0;">
+                        <p style="font-size: 14px; font-weight: 600; color: #7c3aed; margin: 0 0 8px 0;">📋 ${action}</p>
+                        <div style="font-size: 12px; color: #555;">
+                            ${details}
+                        </div>
+                    </div>
+                    <div style="background: #FFF8E1; border-left: 4px solid #FFC107; padding: 12px; margin-bottom: 16px; border-radius: 0 8px 8px 0;">
+                        <p style="font-size: 12px; color: #7B5800; margin: 0;">
+                            <strong>⚠️ Note:</strong> After clicking "Proceed", MetaMask will open. Please confirm the transaction there.
+                        </p>
+                    </div>
+                    <div style="display: flex; gap: 12px;">
+                        <button id="modalCancelBtn" style="flex: 1; padding: 12px 16px; border: 2px solid #ccc; border-radius: 12px; background: white; color: #333; font-weight: 600; cursor: pointer; font-size: 14px;">
+                            ❌ Cancel
+                        </button>
+                        <button id="modalProceedBtn" style="flex: 1; padding: 12px 16px; border: none; border-radius: 12px; background: linear-gradient(135deg, #F97316, #EA580C); color: white; font-weight: 600; cursor: pointer; font-size: 14px;">
+                            🦊 Proceed
+                        </button>
+                    </div>
+                </div>
+            `;
+            
+            document.body.appendChild(modal);
+            console.log('Modal appended to body');
+            
+            // Add event listeners with proper binding
+            const cancelBtn = document.getElementById('modalCancelBtn');
+            const proceedBtn = document.getElementById('modalProceedBtn');
+            
+            if (cancelBtn) {
+                cancelBtn.addEventListener('click', function() {
+                    console.log('Cancel clicked');
+                    closeMetaMaskModal();
+                });
+            }
+            
+            if (proceedBtn) {
+                proceedBtn.addEventListener('click', function() {
+                    console.log('Proceed clicked');
+                    proceedWithTransaction();
+                });
+            }
+            
+            window.pendingTransaction = onConfirm;
+            console.log('MetaMask modal displayed successfully');
+        }
+
+        function closeMetaMaskModal() {
+            const modal = document.getElementById('metamaskModal');
+            if (modal) {
+                modal.style.opacity = '0';
+                setTimeout(() => modal.remove(), 200);
+            }
+            window.pendingTransaction = null;
+            console.log('MetaMask modal closed');
+        }
+
+        async function proceedWithTransaction() {
+            const callback = window.pendingTransaction;
+            closeMetaMaskModal();
+            if (callback) {
+                console.log('Executing transaction...');
+                await callback();
+            }
+        }
+
+        // Initialize Web3 and IPFS
+        async function initializeApp() {
+            // Check for MetaMask
+            if (typeof window.ethereum !== 'undefined') {
+                web3 = new Web3(window.ethereum);
+                console.log('✅ Web3 initialized');
+                
+                // Get network
+                networkId = await web3.eth.net.getId();
+                console.log('🌐 Connected to network:', SUPPORTED_NETWORKS[networkId] || `Unknown (${networkId})`);
+                
+                // Check if already connected
+                const accounts = await web3.eth.getAccounts();
+                if (accounts.length > 0) {
+                    userAccount = accounts[0];
+                    updateUI(true);
+                }
+                
+                // Listen for account changes
+                window.ethereum.on('accountsChanged', (accounts) => {
+                    if (accounts.length > 0) {
+                        userAccount = accounts[0];
+                        updateUI(true);
+                        showNotification('🔄 Account changed: ' + accounts[0].substring(0, 8) + '...', 'info');
+                    } else {
+                        userAccount = null;
+                        updateUI(false);
+                        showNotification('👋 Wallet disconnected', 'warning');
+                    }
+                });
+
+                // Listen for network changes
+                window.ethereum.on('chainChanged', (chainId) => {
+                    networkId = parseInt(chainId, 16);
+                    showNotification('🌐 Network changed to: ' + (SUPPORTED_NETWORKS[networkId] || 'Unknown'), 'info');
+                    window.location.reload();
+                });
+            } else {
+                showNotification('⚠️ Please install MetaMask to use this dApp!', 'warning');
+                document.getElementById('connectBtn').innerHTML = '📥 Install MetaMask';
+            }
+            
+            // Initialize IPFS (using public gateway for demo)
+            try {
+                console.log('📡 IPFS client ready (using simulation for demo)');
+            } catch (error) {
+                console.error('IPFS initialization error:', error);
+            }
+            
+            loadMockData();
+        }
+
+        // Connect Wallet
+        async function connectWallet() {
+            if (typeof window.ethereum === 'undefined') {
+                showNotification('⚠️ Please install MetaMask!', 'error');
+                window.open('https://metamask.io/download/', '_blank');
+                return;
+            }
+            
+            try {
+                showNotification('🦊 Opening MetaMask...', 'info');
+                
+                // Request account access - This triggers MetaMask popup
+                const accounts = await window.ethereum.request({ method: 'eth_requestAccounts' });
+                userAccount = accounts[0];
+                web3 = new Web3(window.ethereum);
+                networkId = await web3.eth.net.getId();
+                
+                // Initialize contract (if deployed)
+                if (CONTRACT_ADDRESS !== "0x0000000000000000000000000000000000000000") {
+                    contract = new web3.eth.Contract(CONTRACT_ABI, CONTRACT_ADDRESS);
+                }
+                
+                updateUI(true);
+                showNotification('✅ Wallet connected successfully!', 'success');
+            } catch (error) {
+                console.error('Connection error:', error);
+                if (error.code === 4001) {
+                    showNotification('❌ Connection rejected by user', 'error');
+                } else {
+                    showNotification('❌ Failed to connect wallet', 'error');
+                }
+            }
+        }
+
+        // Update UI based on connection status
+        function updateUI(connected) {
+            const connectBtn = document.getElementById('connectBtn');
+            const walletInfo = document.getElementById('walletInfo');
+            const walletAddress = document.getElementById('walletAddress');
+            const mintBtn = document.getElementById('mintBtn');
+            
+            if (connected && userAccount) {
+                connectBtn.classList.add('hidden');
+                walletInfo.classList.remove('hidden');
+                walletAddress.textContent = `${userAccount.substring(0, 6)}...${userAccount.substring(38)}`;
+                mintBtn.disabled = false;
+                
+                // Reload mock data with user's address
+                reloadMockDataWithUser();
+                loadMyNFTs();
+                loadMarketplace();
+                updateStats();
+            } else {
+                connectBtn.classList.remove('hidden');
+                walletInfo.classList.add('hidden');
+                mintBtn.disabled = true;
+            }
+        }
+
+        // Tab Switching
+        function switchTab(tabName) {
+            // Hide all content
+            document.querySelectorAll('.tab-content').forEach(el => el.classList.add('hidden'));
+            document.querySelectorAll('.tab-btn').forEach(el => el.classList.remove('active'));
+            
+            // Show selected content
+            document.getElementById(`${tabName}Content`).classList.remove('hidden');
+            document.getElementById(`${tabName}Tab`).classList.add('active');
+            
+            // Load data for specific tabs
+            if (tabName === 'marketplace') loadMarketplace();
+            if (tabName === 'myNFTs') loadMyNFTs();
+        }
+
+        // Mint Recipe NFT
+        async function mintRecipeNFT() {
+            console.log('mintRecipeNFT called');
+            console.log('userAccount:', userAccount);
+            
+            if (!userAccount) {
+                showNotification('⚠️ Please connect MetaMask first!', 'warning');
+                return;
+            }
+            
+            const name = document.getElementById('recipeName').value.trim();
+            const ingredients = document.getElementById('ingredients').value.trim();
+            const instructions = document.getElementById('instructions').value.trim();
+            const imageFile = document.getElementById('recipeImage').files[0];
+            
+            console.log('Form values:', { name, ingredients: ingredients.length, instructions: instructions.length });
+            
+            if (!name || !ingredients || !instructions) {
+                showNotification('⚠️ Please fill in all required fields!', 'warning');
+                return;
+            }
+
+            // Show confirmation modal
+            const details = `
+                <p><strong>Recipe:</strong> ${name}</p>
+                <p><strong>Ingredients:</strong> ${ingredients.split('\\n').length} items</p>
+                <p><strong>Instructions:</strong> ${instructions.split('\\n').length} steps</p>
+                <p><strong>From:</strong> ${userAccount.substring(0, 10)}...</p>
+                <p><strong>Gas:</strong> Estimated ~0.005 ETH</p>
+            `;
+
+            console.log('Showing MetaMask modal...');
+            showMetaMaskModal('Mint Recipe NFT', details, async () => {
+                console.log('Modal confirmed, executing mint...');
+                await executeMint(name, ingredients, instructions, imageFile);
+            });
+        }
+
+        async function executeMint(name, ingredients, instructions, imageFile) {
+            const mintBtn = document.getElementById('mintBtn');
+            const mintStatus = document.getElementById('mintStatus');
+            
+            try {
+                mintBtn.disabled = true;
+                mintBtn.textContent = '⏳ Processing...';
+                
+                // Step 1: Upload to IPFS
+                mintStatus.innerHTML = '<span class="text-blue-600 font-semibold">📤 Step 1/3: Uploading to IPFS...</span>';
+                const foodImages = [
+                    'https://images.unsplash.com/photo-1546069901-ba9599a7e63c?w=500&h=500&fit=crop',
+                    'https://images.unsplash.com/photo-1504674900247-0877df9cc836?w=500&h=500&fit=crop',
+                    'https://images.unsplash.com/photo-1565958011703-44f9829ba187?w=500&h=500&fit=crop',
+                    'https://images.unsplash.com/photo-1565299624946-b28f40a0ae38?w=500&h=500&fit=crop',
+                    'https://images.unsplash.com/photo-1567620905732-2d1ec7ab7445?w=500&h=500&fit=crop',
+                ];
+                const randomImage = foodImages[Math.floor(Math.random() * foodImages.length)];
+                
+                const metadata = {
+                    name: name,
+                    description: `A delicious recipe NFT created by ${userAccount.substring(0, 8)}...`,
+                    image: imageFile ? await uploadToIPFS(imageFile) : randomImage,
+                    attributes: [
+                        { trait_type: "Creator", value: userAccount },
+                        { trait_type: "Created", value: new Date().toISOString() },
+                        { trait_type: "Type", value: "Recipe" },
+                        { trait_type: "Network", value: SUPPORTED_NETWORKS[networkId] || 'Unknown' }
+                    ],
+                    recipe: {
+                        ingredients: ingredients.split('\n').filter(line => line.trim()),
+                        instructions: instructions.split('\n').filter(line => line.trim())
+                    }
+                };
+                
+                const ipfsHash = await uploadJSONToIPFS(metadata);
+                const ipfsURI = `ipfs://${ipfsHash}`;
+                
+                // Step 2: Mint NFT on Blockchain
+                mintStatus.innerHTML = '<span class="text-purple-600 font-semibold">⛓️ Step 2/3: Awaiting MetaMask confirmation...</span>';
+                
+                if (CONTRACT_ADDRESS !== "0x0000000000000000000000000000000000000000" && contract) {
+                    // Real blockchain transaction - MetaMask will popup here
+                    showNotification('🦊 Please confirm in MetaMask...', 'info');
+                    const receipt = await contract.methods.mintRecipe(userAccount, ipfsURI).send({ 
+                        from: userAccount,
+                        gas: 300000
+                    });
+                    const tokenId = receipt.events.Transfer.returnValues.tokenId;
+                    
+                    mintStatus.innerHTML = `<span class="text-green-600 font-bold">✅ Success! Token ID: ${tokenId}</span>`;
+                } else {
+                    // Demo mode - Trigger real MetaMask popup for signing
+                    await simulateMetaMaskTransaction();
+                    
+                    const mockTokenId = Math.floor(Math.random() * 10000);
+                    mockNFTs.push({
+                        tokenId: mockTokenId,
+                        owner: userAccount,
+                        metadata: metadata,
+                        ipfsURI: ipfsURI,
+                        forSale: false,
+                        price: 0,
+                        collaborators: [{ address: userAccount, royalty: 100 }]
+                    });
+                    
+                    mintStatus.innerHTML = `<span class="text-green-600 font-bold">✅ Success! Token ID: ${mockTokenId}</span>`;
+                }
+                
+                showNotification('🎉 Recipe NFT minted successfully!', 'success');
+                updateStats();
+                
+                // Clear form
+                document.getElementById('recipeName').value = '';
+                document.getElementById('ingredients').value = '';
+                document.getElementById('instructions').value = '';
+                document.getElementById('recipeImage').value = '';
+                
+            } catch (error) {
+                console.error('Minting error:', error);
+                if (error.code === 4001) {
+                    mintStatus.innerHTML = '<span class="text-red-600 font-bold">❌ Transaction rejected by user</span>';
+                    showNotification('❌ Transaction rejected in MetaMask', 'error');
+                } else {
+                    mintStatus.innerHTML = `<span class="text-red-600 font-bold">❌ Error: ${error.message}</span>`;
+                    showNotification('❌ Minting failed!', 'error');
+                }
+            } finally {
+                mintBtn.disabled = false;
+                mintBtn.textContent = '🚀 Mint as NFT';
+            }
+        }
+
+        // Trigger real MetaMask popup for transaction signing
+        async function simulateMetaMaskTransaction() {
+            try {
+                showNotification('🦊 Please confirm in MetaMask...', 'info');
+                
+                // Create a real transaction to trigger MetaMask popup
+                // This sends a minimal transaction (0 ETH to self) to trigger the popup
+                const txHash = await window.ethereum.request({
+                    method: 'eth_sendTransaction',
+                    params: [{
+                        from: userAccount,
+                        to: userAccount,
+                        value: '0x0', // 0 ETH
+                        data: '0x', // Empty data
+                    }],
+                });
+                
+                showNotification('✅ Transaction confirmed!', 'success');
+                console.log('Transaction hash:', txHash);
+                return txHash;
+            } catch (error) {
+                if (error.code === 4001) {
+                    throw error; // User rejected
+                }
+                // If transaction fails (e.g., no funds), fall back to personal_sign
+                console.log('Transaction failed, trying signature...');
+                return await requestMetaMaskSignature();
+            }
+        }
+        
+        // Alternative: Request signature (doesn't cost gas)
+        async function requestMetaMaskSignature() {
+            const message = `Recipe NFT Minting\n\nTimestamp: ${new Date().toISOString()}\nAccount: ${userAccount}\n\nSign to confirm minting your recipe as an NFT.`;
+            
+            const signature = await window.ethereum.request({
+                method: 'personal_sign',
+                params: [message, userAccount],
+            });
+            
+            showNotification('✅ Signature confirmed!', 'success');
+            console.log('Signature:', signature);
+            return signature;
+        }
+
+        // Upload to IPFS (simulated)
+        async function uploadToIPFS(file) {
+            return new Promise((resolve) => {
+                const reader = new FileReader();
+                reader.onloadend = () => {
+                    // In production, upload to actual IPFS node
+                    const mockHash = 'Qm' + Math.random().toString(36).substring(2, 15);
+                    resolve(`ipfs://${mockHash}`);
+                };
+                reader.readAsDataURL(file);
+            });
+        }
+
+        async function uploadJSONToIPFS(json) {
+            // In production, use actual IPFS client
+            // const added = await ipfsClient.add(JSON.stringify(json));
+            // return added.path;
+            
+            // Simulated for demo
+            return new Promise((resolve) => {
+                setTimeout(() => {
+                    const mockHash = 'Qm' + Math.random().toString(36).substring(2, 15) + Math.random().toString(36).substring(2, 15);
+                    resolve(mockHash);
+                }, 1500);
+            });
+        }
+
+        // Load Marketplace
+        function loadMarketplace() {
+            const grid = document.getElementById('marketplaceGrid');
+            
+            if (mockNFTs.length === 0) {
+                grid.innerHTML = '<div class="col-span-full text-center text-gray-500 py-12">No NFTs listed yet. Mint your first recipe!</div>';
+                return;
+            }
+            
+            const forSaleNFTs = mockNFTs.filter(nft => nft.forSale);
+            
+            if (forSaleNFTs.length === 0) {
+                grid.innerHTML = '<div class="col-span-full text-center text-gray-500 py-12">No NFTs currently for sale.</div>';
+                return;
+            }
+            
+            grid.innerHTML = forSaleNFTs.map(nft => createNFTCard(nft, true)).join('');
+        }
+
+        // Load My NFTs
+        function loadMyNFTs() {
+            const grid = document.getElementById('myNFTsGrid');
+            
+            if (!userAccount) {
+                grid.innerHTML = '<div class="col-span-full text-center text-gray-500 py-12">Please connect your wallet.</div>';
+                return;
+            }
+            
+            const myNFTs = mockNFTs.filter(nft => nft.owner.toLowerCase() === userAccount.toLowerCase());
+            
+            if (myNFTs.length === 0) {
+                grid.innerHTML = '<div class="col-span-full text-center text-gray-500 py-12">You don\'t own any recipe NFTs yet. Create one!</div>';
+                return;
+            }
+            
+            grid.innerHTML = myNFTs.map(nft => createNFTCard(nft, false)).join('');
+        }
+
+        // Create NFT Card HTML
+        function createNFTCard(nft, isMarketplace) {
+            const { metadata, tokenId, price, forSale, collaborators } = nft;
+            const collabBadges = collaborators.map(c => 
+                `<span class="contributor-badge">${c.address.substring(0, 6)}... (${c.royalty}%)</span>`
+            ).join('');
+            
+            return `
+                <div class="glass-card nft-card p-4 overflow-hidden">
+                    <div class="overflow-hidden rounded-lg mb-4">
+                        <img src="${metadata.image}" alt="${metadata.name}" class="nft-image w-full h-48 rounded-lg">
+                    </div>
+                    <h3 class="font-bold text-lg text-gray-800 mb-2">${metadata.name}</h3>
+                    <p class="text-sm text-gray-600 mb-3 line-clamp-2">${metadata.description}</p>
+                    <div class="mb-3">
+                        <p class="text-xs font-semibold text-gray-700 mb-1">👨‍🍳 Collaborators:</p>
+                        ${collabBadges}
+                    </div>
+                    ${isMarketplace ? `
+                        <div class="flex items-center justify-between mt-4 pt-4 border-t border-gray-200">
+                            <div>
+                                <p class="text-xs text-gray-500">Price</p>
+                                <span class="text-xl font-bold text-purple-600">💎 ${web3 ? web3.utils.fromWei(price.toString(), 'ether') : '0'} ETH</span>
+                            </div>
+                            <button onclick="buyNFT(${tokenId})" class="btn-primary text-white px-4 py-2 rounded-lg text-sm font-semibold hover:shadow-xl">
+                                🛒 Buy Now
+                            </button>
+                        </div>
+                    ` : `
+                        <button onclick="listNFTForSale(${tokenId})" class="btn-primary w-full text-white px-4 py-2 rounded-lg text-sm font-semibold mt-4 hover:shadow-xl">
+                            ${forSale ? '✏️ Update Listing' : '🏷️ List for Sale'}
+                        </button>
+                    `}
+                    <div class="mt-2 pt-2 border-t border-gray-200 flex items-center justify-between">
+                        <span class="text-xs text-gray-500">Token ID: #${tokenId}</span>
+                        <span class="text-xs text-gray-500">🔗 NFT</span>
+                    </div>
+                </div>
+            `;
+        }
+
+        // List NFT for Sale
+        async function listNFTForSale(tokenId) {
+            if (!requireWallet('list NFT')) return;
+            
+            const price = prompt('Enter price in ETH:');
+            if (!price || isNaN(price) || parseFloat(price) <= 0) {
+                showNotification('⚠️ Please enter a valid price', 'warning');
+                return;
+            }
+
+            const nft = mockNFTs.find(n => n.tokenId === tokenId);
+            const details = `
+                <p><strong>Action:</strong> List NFT for Sale</p>
+                <p><strong>Recipe:</strong> ${nft?.metadata?.name || 'Recipe #' + tokenId}</p>
+                <p><strong>Token ID:</strong> #${tokenId}</p>
+                <p><strong>Price:</strong> ${price} ETH</p>
+                <p><strong>From:</strong> ${userAccount.substring(0, 10)}...</p>
+            `;
+
+            showMetaMaskModal('List NFT for Sale', details, async () => {
+                await executeListForSale(tokenId, price);
+            });
+        }
+
+        async function executeListForSale(tokenId, price) {
+            try {
+                showNotification('🦊 Awaiting MetaMask confirmation...', 'info');
+                const priceWei = web3.utils.toWei(price, 'ether');
+                
+                if (contract) {
+                    // Real blockchain transaction
+                    await contract.methods.listForSale(tokenId, priceWei).send({ 
+                        from: userAccount,
+                        gas: 100000 
+                    });
+                } else {
+                    // Demo mode
+                    await simulateMetaMaskTransaction();
+                    const nft = mockNFTs.find(n => n.tokenId === tokenId);
+                    if (nft) {
+                        nft.forSale = true;
+                        nft.price = priceWei;
+                    }
+                }
+                
+                showNotification('✅ NFT listed for sale!', 'success');
+                updateStats();
+                loadMyNFTs();
+                loadMarketplace();
+            } catch (error) {
+                console.error('Listing error:', error);
+                if (error.code === 4001) {
+                    showNotification('❌ Transaction rejected in MetaMask', 'error');
+                } else {
+                    showNotification('❌ Failed to list NFT', 'error');
+                }
+            }
+        }
+
+        // Buy NFT
+        async function buyNFT(tokenId) {
+            if (!requireWallet('purchase NFT')) return;
+            
+            const nft = mockNFTs.find(n => n.tokenId === tokenId);
+            if (!nft) {
+                showNotification('❌ NFT not found', 'error');
+                return;
+            }
+            
+            const priceEth = web3.utils.fromWei(nft.price, 'ether');
+            const details = `
+                <p><strong>Action:</strong> Purchase NFT</p>
+                <p><strong>Recipe:</strong> ${nft.metadata?.name || 'Recipe #' + tokenId}</p>
+                <p><strong>Token ID:</strong> #${tokenId}</p>
+                <p><strong>Price:</strong> ${priceEth} ETH</p>
+                <p><strong>Seller:</strong> ${nft.owner.substring(0, 10)}...</p>
+                <p><strong>Buyer:</strong> ${userAccount.substring(0, 10)}...</p>
+            `;
+
+            showMetaMaskModal('Purchase NFT', details, async () => {
+                await executeBuyNFT(tokenId, nft);
+            });
+        }
+
+        async function executeBuyNFT(tokenId, nft) {
+            try {
+                showNotification('🦊 Awaiting MetaMask confirmation...', 'info');
+                
+                if (contract) {
+                    await contract.methods.buyRecipe(tokenId).send({ 
+                        from: userAccount, 
+                        value: nft.price,
+                        gas: 200000
+                    });
+                } else {
+                    // Demo mode
+                    await simulateMetaMaskTransaction();
+                    nft.owner = userAccount;
+                    nft.forSale = false;
+                }
+                
+                showNotification('🎉 NFT purchased successfully!', 'success');
+                updateStats();
+                loadMarketplace();
+                loadMyNFTs();
+            } catch (error) {
+                console.error('Purchase error:', error);
+                if (error.code === 4001) {
+                    showNotification('❌ Transaction rejected in MetaMask', 'error');
+                } else {
+                    showNotification('❌ Purchase failed', 'error');
+                }
+            }
+        }
+
+        // Add Collaborator
+        async function addCollaborator() {
+            if (!requireWallet('add collaborator')) return;
+            
+            const tokenId = document.getElementById('collabTokenId').value;
+            const collabAddress = document.getElementById('collabAddress').value;
+            const royalty = document.getElementById('collabRoyalty').value;
+            
+            if (!tokenId || !collabAddress || !royalty) {
+                showNotification('⚠️ Please fill all fields', 'warning');
+                return;
+            }
+
+            if (!web3.utils.isAddress(collabAddress)) {
+                showNotification('⚠️ Invalid Ethereum address', 'warning');
+                return;
+            }
+
+            if (parseInt(royalty) < 1 || parseInt(royalty) > 100) {
+                showNotification('⚠️ Royalty must be between 1-100%', 'warning');
+                return;
+            }
+            
+            const nft = mockNFTs.find(n => n.tokenId == tokenId);
+            const details = `
+                <p><strong>Action:</strong> Add Collaborator</p>
+                <p><strong>Recipe:</strong> ${nft?.metadata?.name || 'Recipe #' + tokenId}</p>
+                <p><strong>Token ID:</strong> #${tokenId}</p>
+                <p><strong>Collaborator:</strong> ${collabAddress.substring(0, 10)}...</p>
+                <p><strong>Royalty Share:</strong> ${royalty}%</p>
+                <p><strong>From:</strong> ${userAccount.substring(0, 10)}...</p>
+            `;
+
+            showMetaMaskModal('Add Collaborator', details, async () => {
+                await executeAddCollaborator(tokenId, collabAddress, royalty);
+            });
+        }
+
+        async function executeAddCollaborator(tokenId, collabAddress, royalty) {
+            try {
+                showNotification('🦊 Awaiting MetaMask confirmation...', 'info');
+                
+                if (contract) {
+                    await contract.methods.addCollaborator(tokenId, collabAddress, royalty).send({ 
+                        from: userAccount,
+                        gas: 150000
+                    });
+                } else {
+                    // Demo mode
+                    await simulateMetaMaskTransaction();
+                    const nft = mockNFTs.find(n => n.tokenId == tokenId);
+                    if (nft) {
+                        nft.collaborators.push({ address: collabAddress, royalty: parseInt(royalty) });
+                    }
+                }
+                
+                showNotification('✅ Collaborator added successfully!', 'success');
+                document.getElementById('collabTokenId').value = '';
+                document.getElementById('collabAddress').value = '';
+                document.getElementById('collabRoyalty').value = '';
+                updateStats();
+            } catch (error) {
+                console.error('Collaborator error:', error);
+                if (error.code === 4001) {
+                    showNotification('❌ Transaction rejected in MetaMask', 'error');
+                } else {
+                    showNotification('❌ Failed to add collaborator', 'error');
+                }
+            }
+        }
+
+        // Show Notification
+        function showNotification(message, type) {
+            const colors = {
+                success: 'bg-green-500',
+                error: 'bg-red-500',
+                warning: 'bg-yellow-500',
+                info: 'bg-blue-500'
+            };
+            
+            const notification = document.createElement('div');
+            notification.className = `fixed top-4 right-4 ${colors[type]} text-white px-6 py-4 rounded-lg shadow-lg z-50 transform transition-all duration-300`;
+            notification.textContent = message;
+            document.body.appendChild(notification);
+            
+            setTimeout(() => {
+                notification.style.opacity = '0';
+                setTimeout(() => notification.remove(), 300);
+            }, 3000);
+        }
+
+        // Load Mock Data
+        function loadMockData() {
+            // Use connected user's address or demo address for some NFTs
+            const demoOwner1 = userAccount || '0x742d35Cc6634C0532925a3b844Bc9e7595f0bEb1';
+            const demoOwner2 = '0x853fF6d3e89826E5E84da3595A67F02e0ae1f8c2';
+            
+            // Add some demo NFTs with real food images
+            mockNFTs = [
+                {
+                    tokenId: 1001,
+                    owner: demoOwner1, // User owns this
+                    metadata: {
+                        name: "Italian Pasta Carbonara",
+                        description: "Traditional Roman pasta dish with creamy egg sauce and crispy pancetta",
+                        image: "https://images.unsplash.com/photo-1612874742237-6526221588e3?w=500&h=500&fit=crop",
+                        recipe: {
+                            ingredients: ["400g Spaghetti", "4 Eggs", "200g Pancetta", "100g Pecorino Romano", "Black Pepper"],
+                            instructions: ["Boil pasta in salted water", "Crisp pancetta in pan", "Mix eggs with grated cheese", "Combine all with pasta water"]
+                        }
+                    },
+                    ipfsURI: "ipfs://QmExample1",
+                    forSale: false,
+                    price: web3 ? web3.utils.toWei('0.05', 'ether') : '50000000000000000',
+                    collaborators: [{ address: demoOwner1, royalty: 100 }]
+                },
+                {
+                    tokenId: 1002,
+                    owner: demoOwner2,
+                    metadata: {
+                        name: "Japanese Ramen Bowl",
+                        description: "Authentic tonkotsu ramen with rich pork broth",
+                        image: "https://images.unsplash.com/photo-1557872943-16a5ac26437e?w=500&h=500&fit=crop",
+                        recipe: {
+                            ingredients: ["Ramen noodles", "Pork bones", "Soy sauce", "Soft-boiled eggs", "Green onions", "Nori seaweed"],
+                            instructions: ["Simmer pork bones for 12 hours", "Cook noodles al dente", "Prepare toppings", "Assemble bowl with hot broth"]
+                        }
+                    },
+                    ipfsURI: "ipfs://QmExample2",
+                    forSale: true,
+                    price: web3 ? web3.utils.toWei('0.08', 'ether') : '80000000000000000',
+                    collaborators: [{ address: demoOwner2, royalty: 100 }]
+                },
+                {
+                    tokenId: 1003,
+                    owner: demoOwner1, // User owns this
+                    metadata: {
+                        name: "French Croissants",
+                        description: "Buttery, flaky croissants made from scratch",
+                        image: "https://images.unsplash.com/photo-1555507036-ab1f4038808a?w=500&h=500&fit=crop",
+                        recipe: {
+                            ingredients: ["500g Flour", "300ml Milk", "250g Butter", "50g Sugar", "10g Yeast", "Salt"],
+                            instructions: ["Make dough and chill", "Laminate with butter", "Fold 3 times with rest periods", "Shape and proof", "Bake at 200°C"]
+                        }
+                    },
+                    ipfsURI: "ipfs://QmExample3",
+                    forSale: false,
+                    price: web3 ? web3.utils.toWei('0.12', 'ether') : '120000000000000000',
+                    collaborators: [{ address: demoOwner1, royalty: 70 }, { address: demoOwner2, royalty: 30 }]
+                },
+                {
+                    tokenId: 1004,
+                    owner: demoOwner2,
+                    metadata: {
+                        name: "Mexican Street Tacos",
+                        description: "Authentic carne asada tacos with fresh toppings",
+                        image: "https://images.unsplash.com/photo-1565299507177-b0ac66763828?w=500&h=500&fit=crop",
+                        recipe: {
+                            ingredients: ["Skirt steak", "Corn tortillas", "Cilantro", "Onions", "Lime", "Salsa verde"],
+                            instructions: ["Marinate steak with spices", "Grill to medium-rare", "Warm tortillas", "Slice meat thin", "Top with cilantro and onions"]
+                        }
+                    },
+                    ipfsURI: "ipfs://QmExample4",
+                    forSale: true,
+                    price: web3 ? web3.utils.toWei('0.07', 'ether') : '70000000000000000',
+                    collaborators: [{ address: demoOwner2, royalty: 100 }]
+                },
+                {
+                    tokenId: 1005,
+                    owner: demoOwner1, // User owns this
+                    metadata: {
+                        name: "Indian Butter Chicken",
+                        description: "Creamy tomato-based curry with tender chicken",
+                        image: "https://images.unsplash.com/photo-1603894584373-5ac82b2ae398?w=500&h=500&fit=crop",
+                        recipe: {
+                            ingredients: ["Chicken thighs", "Tomatoes", "Cream", "Butter", "Garam masala", "Ginger-garlic paste"],
+                            instructions: ["Marinate chicken in yogurt", "Make tomato curry base", "Cook chicken until tender", "Add cream and butter", "Garnish with cilantro"]
+                        }
+                    },
+                    ipfsURI: "ipfs://QmExample5",
+                    forSale: false,
+                    price: web3 ? web3.utils.toWei('0.06', 'ether') : '60000000000000000',
+                    collaborators: [{ address: demoOwner1, royalty: 100 }]
+                },
+                {
+                    tokenId: 1006,
+                    owner: demoOwner2,
+                    metadata: {
+                        name: "American BBQ Ribs",
+                        description: "Fall-off-the-bone ribs with smoky barbecue sauce",
+                        image: "https://images.unsplash.com/photo-1544025162-d76694265947?w=500&h=500&fit=crop",
+                        recipe: {
+                            ingredients: ["Baby back ribs", "BBQ rub", "Apple cider vinegar", "BBQ sauce", "Brown sugar"],
+                            instructions: ["Apply dry rub generously", "Slow cook at 225°F for 4 hours", "Baste with sauce", "Finish on high heat", "Rest before serving"]
+                        }
+                    },
+                    ipfsURI: "ipfs://QmExample6",
+                    forSale: true,
+                    price: web3 ? web3.utils.toWei('0.09', 'ether') : '90000000000000000',
+                    collaborators: [{ address: demoOwner2, royalty: 100 }]
+                }
+            ];
+        }
+
+        // Reload mock data with user's address after wallet connect
+        function reloadMockDataWithUser() {
+            if (userAccount) {
+                // Update some NFTs to be owned by connected user
+                mockNFTs.forEach((nft, index) => {
+                    if (index === 0 || index === 2 || index === 4) {
+                        nft.owner = userAccount;
+                        nft.collaborators[0].address = userAccount;
+                    }
+                });
+            }
+        }
+
+        // Update Stats
+        function updateStats() {
+            document.getElementById('totalRecipes').textContent = mockNFTs.length;
+            const creators = new Set(mockNFTs.map(nft => nft.owner));
+            document.getElementById('totalCreators').textContent = creators.size;
+            
+            const forSale = mockNFTs.filter(nft => nft.forSale);
+            document.getElementById('activeListings').textContent = forSale.length;
+            
+            const totalVolume = forSale.reduce((sum, nft) => {
+                return sum + (web3 ? parseFloat(web3.utils.fromWei(nft.price.toString(), 'ether')) : 0);
+            }, 0);
+            document.getElementById('totalVolume').textContent = totalVolume.toFixed(2) + ' ETH';
+        }
+
+        // Initialize on page load
+        window.addEventListener('load', () => {
+            initializeApp();
+            updateStats();
+            // Update stats every 5 seconds
+            setInterval(updateStats, 5000);
+        });
+    </script>
+</body>
+</html>
